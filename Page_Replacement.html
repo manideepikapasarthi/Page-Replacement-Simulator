@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page Replacement Simulator</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#172033;--muted:#64748b;--line:#dce3ed;--blue:#315eea;--bluebg:#eaf0ff;--green:#dcfce7;--greenink:#166534;--red:#fee2e2;--redink:#991b1b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:1000px;margin:32px auto;padding:0 18px}.hero{margin-bottom:20px}.hero h1{margin:0;font-size:clamp(26px,5vw,38px)}.hero p,.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:18px;margin:16px 0;box-shadow:0 4px 16px #17203308}.grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stat{text-align:center}.stat strong{display:block;font-size:27px}.stat span{font-size:13px;color:var(--muted)}label{display:block;font-size:14px;font-weight:650;margin-bottom:6px}input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;background:white;color:var(--ink)}button{padding:10px 15px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--ink);font-weight:650;cursor:pointer}button.primary{background:var(--blue);border-color:var(--blue);color:white}button:disabled{opacity:.4;cursor:not-allowed}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.frames{display:grid;gap:10px;grid-template-columns:repeat(var(--count,3),minmax(0,1fr))}.frame{border:1px solid var(--line);border-radius:10px;background:#f8fafc;text-align:center;padding:12px 5px}.frame b{display:block;font-size:25px;margin-top:5px}.tag{display:inline-block;padding:3px 9px;border-radius:6px;font-size:12px;font-weight:750}.hit{background:var(--green);color:var(--greenink)}.fault{background:var(--red);color:var(--redink)}.reference{display:flex;flex-wrap:wrap;gap:6px}.reference span{padding:5px 9px;background:#f1f5f9;border-radius:7px;font-weight:650}.reference .active{background:var(--bluebg);outline:2px solid var(--blue)}.progress{height:8px;background:#e8edf5;border-radius:9px;overflow:hidden;margin:8px 0}.progress div{height:100%;background:var(--blue);width:0;transition:width .2s}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center}th{color:var(--muted)}tr.active{background:var(--bluebg)}.scroll{overflow-x:auto}.note{background:#f8fafc;padding:12px;border-radius:9px}.error{color:#b91c1c;font-size:14px}.small{font-size:13px;color:var(--muted)}@media(max-width:650px){.grid{grid-template-columns:1fr}.frames{grid-template-columns:repeat(var(--count,3),minmax(0,1fr))}.card{padding:14px}.wrap{margin:20px auto}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="hero"><h1>🧠 Page Replacement Simulator</h1><p>Explore FIFO, LRU and Optimal page replacement algorithms step by step.</p></header>
+<section class="card">
+<h2 style="margin-top:0">Simulation settings</h2>
+<div class="grid">
+<div><label for="refs">Reference string (comma or space separated)</label><input id="refs" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2"></div>
+<div><label for="framesCount">Number of frames (1–8)</label><input id="framesCount" type="number" min="1" max="8" value="3"></div>
+</div>
+<div style="margin-top:13px"><label for="algorithm">Algorithm</label><select id="algorithm"><option value="FIFO">FIFO — First In First Out</option><option value="LRU">LRU — Least Recently Used</option><option value="OPT">Optimal Page Replacement</option></select></div>
+<div class="actions"><button class="primary" id="start">Start / Apply</button><button id="example">Load example</button><button id="reset">Reset steps</button></div><p class="error" id="error" role="alert"></p>
+</section>
+<section class="stats">
+<div class="card stat"><span>Page faults</span><strong id="faults">0</strong></div><div class="card stat"><span>Page hits</span><strong id="hits">0</strong></div><div class="card stat"><span>Hit ratio</span><strong id="ratio">0%</strong></div>
+</section>
+<section class="card">
+<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Memory frames</h2><span class="small" id="step">Step 0 of 13</span></div><span id="status" class="tag">READY</span></div>
+<div class="frames" id="frameView" style="--count:3;margin:16px 0"><div class="frame">Frame 1<b>—</b></div><div class="frame">Frame 2<b>—</b></div><div class="frame">Frame 3<b>—</b></div></div>
+<div class="small">Progress</div><div class="progress"><div id="bar"></div></div>
+<div class="actions"><button id="previous">← Previous</button><button class="primary" id="next">Next step →</button><button id="auto">▶ Auto play</button></div>
+<p class="note" id="explanation" aria-live="polite">Press Start / Apply to begin.</p>
+</section>
+<section class="card"><h2 style="margin-top:0">Reference string</h2><div class="reference" id="reference"></div><p class="small">The highlighted number is the current reference. Green = hit; red = fault.</p></section>
+<section class="card"><h2 style="margin-top:0">Step-by-step page table</h2><div class="scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><p class="small">F = Page Fault · H = Page Hit · — = Empty frame</p></section>
+<section class="card"><h2 style="margin-top:0">Algorithm summary</h2><div id="summary" class="muted">Complete the simulation to see the final statistics.</div></section>
+<section class="card"><h2 style="margin-top:0">How the algorithms work</h2><ul><li><b>FIFO:</b> Replaces the page that entered memory earliest.</li><li><b>LRU:</b> Replaces the page that has not been used for the longest time.</li><li><b>Optimal:</b> Replaces the page whose next use is farthest in the future (or is never used again).</li></ul></section>
+<footer class="small" style="text-align:center;padding:12px">Operating Systems · Page Replacement Algorithms</footer>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+let refs=[], frameCount=3, algorithm='FIFO', states=[], position=0, timer=null;
+function stop(){if(timer){clearInterval(timer);timer=null;}$('auto').textContent='▶ Auto play';}
+function validate(){
+ const raw=$('refs').value.trim(), count=Number($('framesCount').value);
+ if(!raw) throw Error('Please enter a reference string.');
+ const parts=raw.split(/[\\s,]+/).filter(Boolean);
+ if(parts.length>100) throw Error('Please use no more than 100 page references.');
+ if(parts.some(x=>!/^\\d+$/.test(x)||!Number.isSafeInteger(Number(x)))) throw Error('Enter non-negative whole-number page references separated by commas or spaces.');
+ if(!Number.isInteger(count)||count<1||count>8) throw Error('Number of frames must be between 1 and 8.');
+ return {references:parts.map(Number),count};
+}
+function calculate(){
+ let memory=[],queue=[],lastUsed={},faults=0,hits=0;
+ states=refs.map((page,index)=>{
+  const hit=memory.includes(page);let victim=null,reason='';
+  if(hit){hits++;reason=`Page ${page} is already in memory, so no replacement is needed.`;}
+  else{
+   faults++;
+   if(memory.length<frameCount){memory.push(page);queue.push(page);reason=`Page ${page} is not in memory. An empty frame is available.`;}
+   else{
+    let replaceIndex=0;
+    if(algorithm==='FIFO'){replaceIndex=memory.indexOf(queue.shift());reason='FIFO replaces the page that entered memory earliest.';}
+    else if(algorithm==='LRU'){let oldest=Infinity;memory.forEach((p,i)=>{if(lastUsed[p]<oldest){oldest=lastUsed[p];replaceIndex=i;}});reason=`LRU replaces page ${memory[replaceIndex]}, which was used least recently.`;}
+    else{let farthest=-1;memory.forEach((p,i)=>{const next=refs.slice(index+1).indexOf(p);const distance=next===-1?Infinity:next;if(distance>farthest){farthest=distance;replaceIndex=i;}});reason=`Optimal replaces page ${memory[replaceIndex]}, whose next use is farthest away (or never occurs again).`;}
+    victim=memory[replaceIndex];memory[replaceIndex]=page;if(algorithm==='FIFO')queue.push(page);reason+=` Page ${page} enters memory.`;
+   }
+  }
+  lastUsed[page]=index;
+  return {page,frames:memory.slice(),hit,victim,reason,faults,hits};
+ });
+ position=0;render();
+}
+function render(){
+ const s=position?states[position-1]:null, memory=s?s.frames:Array(frameCount).fill(null);
+ $('faults').textContent=s?s.faults:0;$('hits').textContent=s?s.hits:0;$('ratio').textContent=s?(s.hits/position*100).toFixed(1)+'%':'0%';
+ $('step').textContent=`Step ${position} of ${refs.length}`;$('bar').style.width=(position/refs.length*100)+'%';
+ $('frameView').style.setProperty('--count',Math.min(frameCount,4));
+ $('frameView').innerHTML=memory.map((p,i)=>`<div class="frame">Frame ${i+1}<b>${p===null?'—':p}</b></div>`).join('');
+ $('status').textContent=s?(s.hit?'PAGE HIT':'PAGE FAULT'):'READY';$('status').className='tag '+(s?(s.hit?'hit':'fault'):'');
+ $('explanation').textContent=s?`Reference ${s.page}: ${s.reason} ${s.hit?'This is a page hit.':'This is a page fault.'}`:'Press Next step to process the first page.';
+ $('reference').innerHTML=refs.map((p,i)=>`<span class="${i===position-1?'active':''}">${p}</span>`).join('');
+ $('thead').innerHTML='<tr><th>Step</th><th>Page</th>'+Array.from({length:frameCount},(_,i)=>`<th>F${i+1}</th>`).join('')+'<th>Result</th></tr>';
+ $('tbody').innerHTML=states.slice(0,position).map((x,i)=>`<tr class="${i===position-1?'active':''}"><td>${i+1}</td><td><b>${x.page}</b></td>${Array.from({length:frameCount},(_,j)=>`<td>${x.frames[j]===undefined?'—':x.frames[j]}</td>`).join('')}<td><span class="tag ${x.hit?'hit':'fault'}">${x.hit?'H':'F'}</span></td></tr>`).join('');
+ $('previous').disabled=position===0;$('next').disabled=position===refs.length;$('auto').disabled=position===refs.length;
+ $('summary').innerHTML=position===refs.length?`<b>${algorithm}</b><br>Total references: ${refs.length}<br>Page faults: ${s.faults}<br>Page hits: ${s.hits}<br>Fault ratio: ${(s.faults/refs.length*100).toFixed(2)}%<br>Hit ratio: ${(s.hits/refs.length*100).toFixed(2)}%`:'Complete all references to see the final statistics.';
+}
+function start(){stop();try{const v=validate();refs=v.references;frameCount=v.count;algorithm=$('algorithm').value;$('error').textContent='';calculate();}catch(e){$('error').textContent=e.message;}}
+$('start').addEventListener('click',start);
+$('example').addEventListener('click',()=>{$('refs').value='7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2';$('framesCount').value=3;$('algorithm').value='FIFO';start();});
+$('reset').addEventListener('click',()=>{stop();position=0;render();});
+$('next').addEventListener('click',()=>{stop();if(position<refs.length){position++;render();}});
+$('previous').addEventListener('click',()=>{stop();if(position>0){position--;render();}});
+$('auto').addEventListener('click',()=>{if(timer){stop();return;}if(position>=refs.length)return;$('auto').textContent='Ⅱ Pause';timer=setInterval(()=>{if(position<refs.length){position++;render();}if(position>=refs.length)stop();},850);});
+start();
+})();
+</script>
+</body>
+</html>
